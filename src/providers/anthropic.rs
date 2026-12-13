@@ -16,11 +16,15 @@ use crate::canonical::{
 };
 use crate::error::{ProviderError, ProviderErrorKind, parse_retry_after};
 
+/// API versions from this date on reject `temperature` / `top_p`.
+const SAMPLING_REMOVED_VERSION: &str = "2026-10-21";
+
 pub struct AnthropicProvider {
     name: String,
     endpoint: String,
     headers: HeaderMap,
     default_max_tokens: u32,
+    send_sampling_params: bool,
     http: reqwest::Client,
 }
 
@@ -47,6 +51,8 @@ impl AnthropicProvider {
             endpoint: format!("{}/v1/messages", base_url.trim_end_matches('/')),
             headers,
             default_max_tokens,
+            // ISO dates compare correctly as strings.
+            send_sampling_params: api_version < SAMPLING_REMOVED_VERSION,
             http,
         }
     }
@@ -57,7 +63,13 @@ impl AnthropicProvider {
         req: &ChatRequest,
         stream: bool,
     ) -> Result<reqwest::Response, ProviderError> {
-        let body = to_messages_request(model, req, self.default_max_tokens, stream);
+        let body = to_messages_request(
+            model,
+            req,
+            self.default_max_tokens,
+            stream,
+            self.send_sampling_params,
+        );
         let resp = self
             .http
             .post(&self.endpoint)
@@ -244,6 +256,7 @@ pub(crate) fn to_messages_request(
     req: &ChatRequest,
     default_max_tokens: u32,
     stream: bool,
+    send_sampling_params: bool,
 ) -> MessagesRequest {
     let mut messages: Vec<AnthropicMessage> = Vec::new();
     for m in &req.messages {
@@ -313,8 +326,8 @@ pub(crate) fn to_messages_request(
             })
             .collect(),
         tool_choice,
-        temperature: req.temperature,
-        top_p: req.top_p,
+        temperature: req.temperature.filter(|_| send_sampling_params),
+        top_p: req.top_p.filter(|_| send_sampling_params),
         stop_sequences: req.stop.clone(),
         stream,
     }
@@ -559,6 +572,7 @@ mod tests {
             &tool_conversation(),
             1024,
             false,
+            true,
         ))
         .unwrap();
         assert_eq!(body["system"], "You are terse.");
@@ -573,6 +587,20 @@ mod tests {
         assert_eq!(msgs[2]["content"].as_array().unwrap().len(), 2);
         assert_eq!(msgs[2]["content"][0]["type"], "tool_result");
         assert!(body.get("stream").is_none());
+    }
+
+    #[test]
+    fn new_api_version_drops_sampling_params() {
+        let body = serde_json::to_value(to_messages_request(
+            "m",
+            &tool_conversation(),
+            1024,
+            true,
+            false,
+        ))
+        .unwrap();
+        assert!(body.get("temperature").is_none());
+        assert_eq!(body["stream"], true);
     }
 
     #[test]

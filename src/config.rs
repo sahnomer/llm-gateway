@@ -214,7 +214,7 @@ pub enum ProviderKind {
         base_url: String,
         api_key_env: Option<String>,
         api_key: Option<String>,
-        /// `anthropic-version` header.
+        /// `anthropic-version` header. With `2026-10-21` or later, sampling params are dropped.
         #[serde(default = "default_anthropic_version")]
         api_version: String,
         /// Anthropic requires `max_tokens`; used when the client omits it.
