@@ -134,6 +134,8 @@ enabled = true
 ttl_secs = 300
 max_entries = 10000
 scope = "per_key"                      # never share completions across tenants by default
+
+[redaction]
 enabled = true
 builtin = ["email", "credit_card", "us_ssn", "aws_access_key", "phone"]
 custom = [

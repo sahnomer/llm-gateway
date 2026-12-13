@@ -31,6 +31,8 @@ pub struct Config {
     pub keys: Vec<VirtualKeyConfig>,
     #[serde(default)]
     pub cache: CacheConfig,
+    #[serde(default)]
+    pub redaction: RedactionConfig,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -429,6 +431,43 @@ fn default_cache_entries() -> usize {
     10_000
 }
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RedactionConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    /// Built-in detectors to enable. See [`crate::controls::redact::BUILTIN_RULES`].
+    #[serde(default = "default_builtin_rules")]
+    pub builtin: Vec<String>,
+    #[serde(default)]
+    pub custom: Vec<CustomRedactionRule>,
+}
+
+impl Default for RedactionConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            builtin: default_builtin_rules(),
+            custom: Vec::new(),
+        }
+    }
+}
+
+fn default_builtin_rules() -> Vec<String> {
+    crate::controls::redact::BUILTIN_RULES
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect()
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CustomRedactionRule {
+    pub name: String,
+    pub pattern: String,
+    pub replacement: String,
+}
+
 impl Config {
     pub fn from_toml_str(raw: &str) -> anyhow::Result<Self> {
         let cfg: Config = toml::from_str(raw).context("parsing gateway config")?;
@@ -545,6 +584,16 @@ impl Config {
 
         if self.cache.enabled {
             ensure!(self.cache.max_entries > 0, "cache.max_entries must be > 0");
+        }
+        for rule in &self.redaction.builtin {
+            ensure!(
+                crate::controls::redact::BUILTIN_RULES.contains(&rule.as_str()),
+                "unknown builtin redaction rule '{rule}'"
+            );
+        }
+        for rule in &self.redaction.custom {
+            regex::Regex::new(&rule.pattern)
+                .with_context(|| format!("redaction rule '{}' has an invalid regex", rule.name))?;
         }
         Ok(())
     }
