@@ -1,0 +1,65 @@
+# Mounted as a directory (no subPath) so ConfigMap updates reach the pod via the
+# kubelet's atomic `..data` symlink swap; the gateway watches the directory and
+# hot-reloads. Invalid edits are rejected and the previous config keeps serving.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llm-gateway-config
+  labels:
+    app.kubernetes.io/name: llm-gateway
+data:
+  gateway.toml: |
+    [server]
+    listen = "0.0.0.0:8080"
+    request_timeout_ms = 120000
+    admin_token_env = "LLM_GATEWAY_ADMIN_TOKEN"
+
+    [telemetry]
+    log_format = "json"
+    otlp_endpoint = "http://otel-collector.observability.svc.cluster.local:4318"
+
+    [providers.bedrock-us]
+    kind = "bedrock"
+    region = "us-east-1"
+    first_token_timeout_ms = 8000
+    max_retries = 1
+
+    [providers.anthropic]
+    kind = "anthropic"
+    api_key_env = "ANTHROPIC_API_KEY"
+    first_token_timeout_ms = 8000
+
+    [[models]]
+    alias = "smart"
+    targets = [
+      { provider = "bedrock-us", model = "global.anthropic.claude-sonnet-5-5" },
+      { provider = "anthropic", model = "claude-sonnet-5-5" },
+    ]
+
+    [[models]]
+    alias = "fast"
+    strategy = "latency"
+    targets = [
+      { provider = "bedrock-us", model = "global.anthropic.claude-haiku-5-5" },
+      { provider = "anthropic", model = "claude-haiku-5-5" },
+    ]
+
+    [pricing]
+    "global.anthropic.claude-sonnet-5-5" = { input_per_mtok = 2.0, output_per_mtok = 10.0 }
+    "claude-sonnet-5-5" = { input_per_mtok = 2.0, output_per_mtok = 10.0 }
+    "global.anthropic.claude-haiku-5-5" = { input_per_mtok = 0.10, output_per_mtok = 0.50 }
+    "claude-haiku-5-5" = { input_per_mtok = 0.10, output_per_mtok = 0.50 }
+
+    [[keys]]
+    name = "search-team"
+    team = "search"
+    key_sha256 = "65cd10dc16c81369242570120c079b7ddc8bfb208e2c3d88a30931013bcc0eeb"
+    rate_limit = { requests_per_minute = 600, tokens_per_minute = 400000 }
+    budget = { monthly_usd = 2000.0, soft_limit_pct = 80.0, enforcement = "hard" }
+
+    [cache]
+    enabled = true
+    ttl_secs = 300
+
+    [redaction]
+    enabled = true

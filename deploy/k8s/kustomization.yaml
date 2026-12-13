@@ -1,0 +1,20 @@
+# kubectl apply -k deploy/k8s
+# Plain manifests on purpose: easy to read, and each value that differs per
+# environment is a natural Helm value (image, replicas, resources, config, IRSA role).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: llm-gateway
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+  - hpa.yaml
+  - pdb.yaml
+  # - servicemonitor.yaml   # requires the Prometheus Operator CRDs
+  # - secret.example.yaml   # create the real secret out-of-band (External Secrets / SOPS)
+images:
+  - name: llm-gateway
+    newName: ghcr.io/example/llm-gateway
+    newTag: "0.1.0"
