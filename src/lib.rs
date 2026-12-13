@@ -8,6 +8,7 @@
 pub mod canonical;
 pub mod config;
 pub mod controls;
+pub mod cost;
 pub mod error;
 pub mod providers;
 pub mod routing;
