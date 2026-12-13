@@ -10,21 +10,35 @@ publish = false
 # Standalone Cargo workspace (stops cargo from looking for a parent workspace).
 [workspace]
 
+[features]
+default = ["bedrock"]
+# Amazon Bedrock Converse/ConverseStream provider (pulls in the AWS SDK).
+bedrock = ["dep:aws-config", "dep:aws-sdk-bedrockruntime", "dep:aws-smithy-types"]
+
 [dependencies]
 anyhow = "1.0.105"
+arc-swap = "1.9.5"
+async-stream = "0.3.6"
+async-trait = "0.1.92"
 axum = "0.8"
 bytes = "1.12.2"
 fastrand = "2.5.0"
 futures = "0.3.34"
+hex = "0.4.3"
 regex = "1.13.2"
 reqwest = { version = "0.13", default-features = false, features = ["http2", "json", "rustls", "stream"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+sha2 = "0.11.3"
 thiserror = "2.0.21"
 tokio = { version = "1", features = ["full"] }
 toml = "1.2.3"
 tracing = "0.1.44"
+uuid = { version = "1.29.3", features = ["v4"] }
 
+aws-config = { version = "1.14.0", features = ["behavior-version-latest"], optional = true }
+aws-sdk-bedrockruntime = { version = "1.160.0", optional = true }
+aws-smithy-types = { version = "1.10.0", optional = true }
 
 [dev-dependencies]
 aws-smithy-eventstream = "0.61.6"

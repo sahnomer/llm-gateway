@@ -8,5 +8,7 @@
 pub mod canonical;
 pub mod config;
 pub mod error;
+pub mod providers;
+pub mod wire;
 
 pub use config::Config;
