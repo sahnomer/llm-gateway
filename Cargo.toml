@@ -22,9 +22,15 @@ async-stream = "0.3.6"
 async-trait = "0.1.92"
 axum = "0.8"
 bytes = "1.12.2"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std", "serde"] }
 fastrand = "2.5.0"
 futures = "0.3.34"
 hex = "0.4.3"
+opentelemetry = "0.33.1"
+opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["http-proto", "reqwest-blocking-client", "trace"] }
+opentelemetry_sdk = "0.33.1"
+parking_lot = "0.13.0"
+prometheus = { version = "0.14.0", default-features = false }
 regex = "1.13.2"
 reqwest = { version = "0.13", default-features = false, features = ["http2", "json", "rustls", "stream"] }
 serde = { version = "1.0.230", features = ["derive"] }
@@ -34,6 +40,8 @@ thiserror = "2.0.21"
 tokio = { version = "1", features = ["full"] }
 toml = "1.2.3"
 tracing = "0.1.44"
+tracing-opentelemetry = "0.34.0"
+tracing-subscriber = { version = "0.3.23", features = ["json", "env-filter"] }
 uuid = { version = "1.29.3", features = ["v4"] }
 
 aws-config = { version = "1.14.0", features = ["behavior-version-latest"], optional = true }
@@ -42,6 +50,7 @@ aws-smithy-types = { version = "1.10.0", optional = true }
 
 [dev-dependencies]
 aws-smithy-eventstream = "0.61.6"
+opentelemetry_sdk = { version = "0.33.1", features = ["testing"] }
 tempfile = "3.27.0"
 tokio = { version = "1", features = ["full", "test-util"] }
 wiremock = "0.6.5"
