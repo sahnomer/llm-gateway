@@ -9,6 +9,7 @@ pub mod canonical;
 pub mod config;
 pub mod error;
 pub mod providers;
+pub mod routing;
 pub mod telemetry;
 pub mod wire;
 
