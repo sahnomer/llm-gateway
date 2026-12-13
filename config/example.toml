@@ -1,0 +1,141 @@
+# llm-gateway example configuration.
+# Validate with:  llm-gateway --config config/example.toml check
+# The file is watched: edits are applied without a restart (invalid edits are rejected and logged).
+
+[server]
+listen = "0.0.0.0:8080"
+request_timeout_ms = 120000            # end-to-end deadline across retries and fallbacks
+admin_token_env = "LLM_GATEWAY_ADMIN_TOKEN"
+
+[telemetry]
+log_format = "json"                    # json | pretty
+log_level = "info,llm_gateway=info"
+# otlp_endpoint = "http://otel-collector:4318"   # OTLP/HTTP; traces use GenAI semantic conventions
+service_name = "llm-gateway"
+access_log = true                      # one JSON line per request on stdout
+
+[retry]
+max_retries = 2                        # same-target retries on 429/5xx/timeouts
+base_backoff_ms = 100                  # full-jitter exponential backoff
+max_backoff_ms = 2000
+
+# ---------------------------------------------------------------- providers --
+
+[providers.bedrock-us]
+kind = "bedrock"                       # Converse / ConverseStream via the AWS SDK
+region = "us-east-1"                   # credentials: IRSA / Pod Identity / env / profile
+timeout_ms = 60000
+first_token_timeout_ms = 8000          # fail over if no token arrives in time
+max_retries = 1
+breaker = { failure_threshold = 5, open_ms = 30000, half_open_max_requests = 1 }
+
+[providers.anthropic]
+kind = "anthropic"
+api_key_env = "ANTHROPIC_API_KEY"
+api_version = "2023-06-01"
+default_max_tokens = 4096
+timeout_ms = 60000
+first_token_timeout_ms = 8000
+
+[providers.openai]
+kind = "openai"
+base_url = "https://api.openai.com/v1"
+api_key_env = "OPENAI_API_KEY"
+timeout_ms = 60000
+
+[providers.vllm]
+kind = "openai"                        # any OpenAI-compatible server: vLLM, Ollama, LM Studio
+base_url = "http://vllm.inference.svc.cluster.local:8000/v1"
+timeout_ms = 30000
+breaker = { failure_threshold = 3, open_ms = 10000 }
+
+[providers.ollama]
+kind = "openai"
+base_url = "http://localhost:11434/v1"
+timeout_ms = 120000
+
+# ------------------------------------------------------------ model aliases --
+# Clients ask for an alias; the gateway tries the targets in order (or by
+# weight / observed latency) and falls back on retriable errors.
+
+[[models]]
+alias = "smart"
+description = "Highest quality; Bedrock first, Anthropic API as fallback"
+strategy = "ordered"
+targets = [
+  { provider = "bedrock-us", model = "global.anthropic.claude-sonnet-5-5" },
+  { provider = "anthropic", model = "claude-sonnet-5-5" },
+]
+
+[[models]]
+alias = "fast"
+description = "Cheap and quick; whichever target is currently fastest"
+strategy = "latency"
+targets = [
+  { provider = "bedrock-us", model = "global.anthropic.claude-haiku-5-5" },
+  { provider = "anthropic", model = "claude-haiku-5-5" },
+]
+
+[[models]]
+alias = "self-hosted"
+description = "In-cluster vLLM with a 90/10 split to OpenAI"
+strategy = "weighted"
+targets = [
+  { provider = "vllm", model = "meta-llama/Llama-3.1-8B-Instruct", weight = 9 },
+  { provider = "openai", model = "gpt-4.1-mini", weight = 1 },
+]
+
+[[models]]
+alias = "local"
+description = "Laptop development against Ollama"
+targets = [{ provider = "ollama", model = "llama3.2" }]
+
+# ----------------------------------------------------------------- pricing --
+# USD per million tokens, keyed by provider model id. Bedrock prices may differ
+# from first-party prices; check the AWS pricing page for your region.
+
+[pricing]
+"global.anthropic.claude-sonnet-5-5" = { input_per_mtok = 2.0, output_per_mtok = 10.0 }
+"claude-sonnet-5-5" = { input_per_mtok = 2.0, output_per_mtok = 10.0 }
+"global.anthropic.claude-haiku-5-5" = { input_per_mtok = 0.10, output_per_mtok = 0.50 }
+"claude-haiku-5-5" = { input_per_mtok = 0.10, output_per_mtok = 0.50 }
+"gpt-4.1-mini" = { input_per_mtok = 0.40, output_per_mtok = 1.60 }
+"meta-llama/Llama-3.1-8B-Instruct" = { input_per_mtok = 0.0, output_per_mtok = 0.0 }
+"llama3.2" = { input_per_mtok = 0.0, output_per_mtok = 0.0 }
+
+# ------------------------------------------------------------ virtual keys --
+# Store only hashes in real deployments:  llm-gateway hash-key <key>
+
+[[keys]]
+name = "search-team"
+team = "search"
+key_sha256 = "65cd10dc16c81369242570120c079b7ddc8bfb208e2c3d88a30931013bcc0eeb"   # sk-search-demo
+allowed_models = ["smart", "fast"]
+rate_limit = { requests_per_minute = 600, tokens_per_minute = 400000 }
+budget = { monthly_usd = 2000.0, soft_limit_pct = 80.0, enforcement = "hard" }
+
+[[keys]]
+name = "support-bot"
+team = "support"
+key_sha256 = "630ae94336da6b766146605f825d1b954a1472e5f9988222a811928cbf373a3f"   # sk-support-demo
+allowed_models = ["fast", "self-hosted"]
+rate_limit = { requests_per_minute = 120, tokens_per_minute = 100000 }
+budget = { monthly_usd = 300.0, enforcement = "soft" }
+
+[[keys]]
+name = "local-dev"
+key = "sk-local-dev"                   # plaintext: development only
+allowed_models = ["local"]
+
+# ------------------------------------------------------------------ controls --
+
+[cache]
+enabled = true
+ttl_secs = 300
+max_entries = 10000
+scope = "per_key"                      # never share completions across tenants by default
+enabled = true
+builtin = ["email", "credit_card", "us_ssn", "aws_access_key", "phone"]
+custom = [
+  { name = "employee_id", pattern = '\bEMP-\d{6}\b', replacement = "[REDACTED_EMPLOYEE]" },
+]
