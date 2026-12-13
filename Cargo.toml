@@ -74,5 +74,9 @@ name = "providers"
 required-features = ["bedrock"]
 
 [[test]]
+name = "scenarios"
+required-features = ["bedrock"]
+
+[[test]]
 name = "telemetry"
 required-features = ["bedrock"]
