@@ -17,4 +17,4 @@ resources:
 images:
   - name: llm-gateway
     newName: ghcr.io/example/llm-gateway
-    newTag: "0.1.0"
+    newTag: "1.1.0"

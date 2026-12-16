@@ -91,7 +91,7 @@ src/
 
 ## Quickstart
 
-Requirements: Rust 1.85+ (tested on 1.100). For a real backend you only need Ollama
+Requirements: Rust 1.95+ (tested on 1.100). For a real backend you only need Ollama
 locally. Nothing below calls a paid API.
 
 ```bash
@@ -315,3 +315,7 @@ Implemented as interfaces with in-memory implementations, or not yet done:
   auth for callers.
 - **Helm chart** generated from `deploy/k8s`, plus Grafana dashboards and alert rules
   (TTFT p95, breaker open, budget soft limit).
+
+## License
+
+[MIT](LICENSE)
